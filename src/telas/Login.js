@@ -7,24 +7,50 @@ import {
   Text,
   TextInput,
   View,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import api, { mensagensDeErro } from "../api";
+import { useAuth } from "../contextos/AuthContext";
 
 export default function Login() {
+  const { login } = useAuth();
+
+  const [carregando, setCarregando] = useState(false);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [erro, setErro] = useState("");
 
   // logo abaixo dos estados:
-  function entrar() {
+  async function entrar() {
     if (email.trim() === "" || senha === "") {
       setErro("Preencha o e-mail e a senha.");
       return;
     }
+
     setErro("");
-    // Amanhã (Dia 3): aqui entra a chamada para a API
-    console.log("Entrando com", email);
+    setCarregando(true);
+
+    try {
+      // Envia o e-mail e a senha para a API.
+      const resposta = await api.post("/auth/login", {
+        email: email.trim(),
+        senha_hash: senha,
+      });
+
+      // Pega o token e os dados do usuário.
+      const { token, usuario } = resposta.data;
+
+      // Salva os dados pelo contexto de autenticação.
+      await login(usuario, token);
+    } catch (e) {
+      // Mostra a mensagem de erro retornada pela API.
+      setErro(mensagensDeErro(e).join("\n"));
+    } finally {
+      // Desativa o carregamento, mesmo se ocorrer um erro.
+      setCarregando(false);
+    }
   }
 
   return (
@@ -38,6 +64,7 @@ export default function Login() {
           style={[styles.campo, styles.campoEmail]}
           placeholder="seu@gmail.com"
           value={email}
+          editable={!carregando}
           onChangeText={(texto) => {
             setEmail(texto);
             setErro("");
@@ -51,6 +78,7 @@ export default function Login() {
             style={[styles.campo, styles.campoSenha]}
             placeholder="Sua senha"
             value={senha}
+            editable={!carregando}
             onChangeText={(texto) => {
               setSenha(texto);
               setErro("");
@@ -73,18 +101,23 @@ export default function Login() {
         {erro !== "" && <Text style={styles.erro}>{erro}</Text>}
         <Pressable
           onPress={entrar}
+          disabled={carregando}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.botao,
 
-            // Deixa o botão meio apagado se algum campo estiver vazio.
+            // Mantém o botão apagado quando os campos estão vazios.
             (!email.trim() || !senha.trim()) && { opacity: 0.5 },
 
             // Escurece o botão enquanto o dedo está pressionado.
             pressed && styles.botaoPressionado,
           ]}
         >
-          <Text style={styles.textoBotao}>Entrar</Text>
+          {carregando ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.textoBotao}>Entrar</Text>
+          )}
         </Pressable>
 
         <Pressable onPress={() => console.log("Esqueci minha senha")}>
