@@ -9,10 +9,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 
 import api, { mensagensDeErro } from "../api";
 import { useAuth } from "../contextos/AuthContext";
+import CartaoTarefa from "../componentes/CartaoTarefa";
 
 export default function Tarefas() {
   const { usuario, logout } = useAuth();
@@ -26,22 +27,45 @@ export default function Tarefas() {
   // Guarda possíveis mensagens de erro.
   const [erro, setErro] = useState("");
 
-  // Busca as tarefas do usuário na API.
-  useEffect(() => {
-    async function listarTarefas() {
-      try {
-        const resposta = await api.get("/tarefas");
+  // Controla a atualização da lista ao puxar a tela.
+  const [atualizando, setAtualizando] = useState(false);
 
-        setTarefas(resposta.data);
-      } catch (e) {
-        setErro(mensagensDeErro(e).join("\n"));
-      } finally {
-        setCarregando(false);
-      }
+  // Conta quantas tarefas ainda não foram concluídas.
+  const pendentes = tarefas.filter(
+    (tarefa) => !tarefa.concluida_em
+  ).length;
+
+  // Busca as tarefas na API.
+  async function carregarTarefas() {
+    try {
+      setErro("");
+
+      const resposta = await api.get("/tarefas");
+      setTarefas(resposta.data);
+    } catch (e) {
+      setErro(mensagensDeErro(e).join("\n"));
+    } finally {
+      setCarregando(false);
+      setAtualizando(false);
     }
+  }
 
-    listarTarefas();
+  // Busca as tarefas quando a tela é aberta.
+  useEffect(() => {
+    carregarTarefas();
   }, []);
+
+  // Atualiza a lista quando o usuário puxa a tela para baixo.
+  function atualizar() {
+    setAtualizando(true);
+    carregarTarefas();
+  }
+
+  // Tenta buscar as tarefas novamente após um erro.
+  function tentarDeNovo() {
+    setCarregando(true);
+    carregarTarefas();
+  }
 
   // Transforma o nome da coluna em um texto mais amigável.
   function nomeColuna(coluna) {
@@ -54,64 +78,60 @@ export default function Tarefas() {
     return nomes[coluna] || coluna;
   }
 
-  // Monta cada card da lista de tarefas.
-
-function renderizarTarefa({ item }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.card,
-        pressed && styles.cardPressionado,
-      ]}
-      onPress={() =>
-        router.push({
-          pathname: "/tarefa/[id]",
-          params: { id: String(item.id) },
-        })
-      }
-    >
-      <Text style={styles.textoTarefa}>
-        {item.texto}
-      </Text>
-
-      <Text style={styles.abrir}>
-        Toque para ver os detalhes →
-      </Text>
-    </Pressable>
-  );
-}
-
   return (
     <SafeAreaView style={styles.tela}>
       <View style={styles.conteudo}>
-        <Text style={styles.titulo}>Minhas tarefas</Text>
+        {/* Cabeçalho com título e link para o perfil */}
+        <View style={styles.cabecalho}>
+          <Text style={styles.titulo}>Minhas tarefas</Text>
+
+          <Link href="/perfil" style={styles.linkPerfil}>
+            Perfil
+          </Link>
+        </View>
 
         <Text style={styles.boasVindas}>
           Olá, {usuario?.nome}!
         </Text>
 
         {carregando && (
-          <ActivityIndicator
-            size="large"
-            color="#C4B5FD"
-          />
+          <ActivityIndicator size="large" color="#C4B5FD" />
         )}
 
         {!carregando && erro !== "" && (
-          <Text style={styles.erro}>{erro}</Text>
-        )}
+          <View>
+            <Text style={styles.erro}>{erro}</Text>
 
-        {!carregando && erro === "" && (
-          <Text style={styles.total}>
-            Você tem {tarefas.length} tarefa(s).
-          </Text>
+            <Pressable
+              style={styles.botaoTentar}
+              onPress={tentarDeNovo}
+              accessibilityRole="button"
+            >
+              <Text style={styles.textoBotao}>Tentar de novo</Text>
+            </Pressable>
+          </View>
         )}
 
         {!carregando && erro === "" && (
           <FlatList
             data={tarefas}
+            ListHeaderComponent={() => (
+              <Text style={styles.total}>
+                {tarefas.length} tarefas, {pendentes} pendentes
+              </Text>
+            )}
             keyExtractor={(item) => String(item.id)}
-            renderItem={renderizarTarefa}
+            ItemSeparatorComponent={() => (
+              <View style={styles.separador} />
+            )}
+            refreshing={atualizando}
+            onRefresh={atualizar}
+            renderItem={({ item }) => (
+              <CartaoTarefa
+                tarefa={item}
+                onPress={() => router.push(`/tarefa/${item.id}`)}
+              />
+            )}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.lista}
             ListEmptyComponent={
@@ -135,11 +155,21 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
   },
+  cabecalho: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
   titulo: {
     fontSize: 28,
     fontWeight: "bold",
     color: "#C4B5FD",
-    marginBottom: 8,
+  },
+  linkPerfil: {
+    color: "#C4B5FD",
+    fontSize: 16,
+    fontWeight: "bold",
   },
   boasVindas: {
     fontSize: 16,
@@ -153,6 +183,11 @@ const styles = StyleSheet.create({
   },
   lista: {
     paddingBottom: 24,
+  },
+  separador: {
+    height: 1,
+    backgroundColor: "#49336B",
+    marginBottom: 12,
   },
   card: {
     backgroundColor: "#17151F",
@@ -211,5 +246,17 @@ const styles = StyleSheet.create({
     color: "#F87171",
     fontSize: 14,
     marginBottom: 16,
+  },
+  botaoTentar: {
+    backgroundColor: "#49336B",
+    padding: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    marginTop: 8,
+  },
+  textoBotao: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "bold",
   },
 });

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -46,44 +47,68 @@ export default function DetalhesTarefa() {
           title: carregando ? "Tarefa" : tarefa?.texto || "Tarefa",
         }}
       />
+
       <View style={styles.conteudo}>
         <Text style={styles.titulo}>Detalhes da tarefa</Text>
 
-        {carregando && <ActivityIndicator size="large" color="#C4B5FD" />}
+        {carregando && (
+          <ActivityIndicator size="large" color="#C4B5FD" />
+        )}
 
-        {!carregando && erro !== "" && <Text style={styles.erro}>{erro}</Text>}
+        {!carregando && erro !== "" && (
+          <Text style={styles.erro}>{erro}</Text>
+        )}
 
         {!carregando && tarefa && (
           <View style={styles.cartao}>
-            <Text style={styles.rotulo}>Descrição</Text>
-            <Text style={styles.texto}>{tarefa.texto}</Text>
+            {/* Faixa lateral com a cor da prioridade */}
+            <View
+              style={[
+                styles.faixa,
+                {
+                  backgroundColor:
+                    tarefa.prioridade_cor || "#A78BFA",
+                },
+              ]}
+            />
 
-            <Text style={styles.rotulo}>Prioridade</Text>
-            <View style={styles.linha}>
+            <View style={styles.conteudoCartao}>
+              <Text style={styles.rotulo}>Descrição</Text>
+              <Text style={styles.texto}>{tarefa.texto}</Text>
+
+              <Text style={styles.rotulo}>Prioridade</Text>
+
+              <View style={styles.linha}>
+                <Text style={styles.texto}>
+                  {tarefa.prioridade || "Não definida"}
+                </Text>
+
+                <View
+                  style={[
+                    styles.indicador,
+                    {
+                      backgroundColor:
+                        tarefa.prioridade_cor || "#C4B5FD",
+                    },
+                  ]}
+                />
+              </View>
+
+              <Text style={styles.rotulo}>Situação</Text>
               <Text style={styles.texto}>
-                {tarefa.prioridade || "Não definida"}
+                {nomeColuna(tarefa.coluna)}
               </Text>
 
-              <View
-                style={[
-                  styles.indicador,
-                  {
-                    backgroundColor: tarefa.prioridade_cor || "#C4B5FD",
-                  },
-                ]}
-              />
+              <Text style={styles.rotulo}>Projeto</Text>
+              <Text style={styles.texto}>
+                {tarefa.projeto || "Sem projeto"}
+              </Text>
+
+              <Text style={styles.rotulo}>Responsável</Text>
+              <Text style={styles.texto}>
+                {tarefa.usuario || "Não informado"}
+              </Text>
             </View>
-
-            <Text style={styles.rotulo}>Situação</Text>
-            <Text style={styles.texto}>{nomeColuna(tarefa.coluna)}</Text>
-
-            <Text style={styles.rotulo}>Projeto</Text>
-            <Text style={styles.texto}>{tarefa.projeto || "Sem projeto"}</Text>
-
-            <Text style={styles.rotulo}>Responsável</Text>
-            <Text style={styles.texto}>
-              {tarefa.usuario || "Não informado"}
-            </Text>
           </View>
         )}
       </View>
@@ -107,10 +132,19 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   cartao: {
+    flexDirection: "row",
+    overflow: "hidden",
     backgroundColor: "#17151F",
     borderWidth: 1,
     borderColor: "#49336B",
     borderRadius: 12,
+    padding: 0,
+  },
+  faixa: {
+    width: 6,
+  },
+  conteudoCartao: {
+    flex: 1,
     padding: 20,
   },
   rotulo: {

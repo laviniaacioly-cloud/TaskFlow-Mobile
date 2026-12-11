@@ -1,3 +1,4 @@
+
 import { Link, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -37,12 +38,8 @@ function Rotas() {
         <Stack.Screen
           name="index"
           options={{
-            title: "Minhas tarefas",
-            headerRight: () => (
-              <Link href="/perfil" style={styles.linkPerfil}>
-                Perfil
-              </Link>
-            ),
+            // Esconde o cabeçalho automático da lista de tarefas.
+            headerShown: false,
           }}
         />
 
