@@ -1,33 +1,69 @@
 
-import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams } from "expo-router";
+import {
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
 import api, { mensagensDeErro } from "../../api";
 
 export default function DetalhesTarefa() {
   // Recebe o ID enviado pelo card da lista.
   const { id } = useLocalSearchParams();
+  const router = useRouter();
 
   const [tarefa, setTarefa] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
 
-  // Busca os detalhes da tarefa selecionada.
-  useEffect(() => {
-    async function buscarTarefa() {
-      try {
-        const resposta = await api.get(`/tarefas/${id}`);
-        setTarefa(resposta.data);
-      } catch (e) {
-        setErro(mensagensDeErro(e).join("\n"));
-      } finally {
-        setCarregando(false);
-      }
-    }
+  // Busca a tarefa sempre que a tela ganha foco.
+  useFocusEffect(
+    useCallback(() => {
+      async function carregarTarefa() {
+        setCarregando(true);
 
-    buscarTarefa();
-  }, [id]);
+        try {
+          const resposta = await api.get(`/tarefas/${id}`);
+          setTarefa(resposta.data);
+          setErro("");
+        } catch (e) {
+          setErro(mensagensDeErro(e).join("\n"));
+        } finally {
+          setCarregando(false);
+        }
+      }
+
+      carregarTarefa();
+    }, [id]),
+  );
+
+  // Pergunta antes de excluir a tarefa.
+  function confirmarExclusao() {
+    Alert.alert("Excluir tarefa", "Deseja mesmo excluir esta tarefa?", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Excluir", style: "destructive", onPress: excluir },
+    ]);
+  }
+
+  // Exclui a tarefa pela API.
+  async function excluir() {
+    try {
+      await api.delete(`/tarefas/${id}`);
+      router.back();
+    } catch (e) {
+      setErro(mensagensDeErro(e).join("\n"));
+    }
+  }
 
   // Traduz a coluna para um texto mais amigável.
   function nomeColuna(coluna) {
@@ -60,56 +96,75 @@ export default function DetalhesTarefa() {
         )}
 
         {!carregando && tarefa && (
-          <View style={styles.cartao}>
-            {/* Faixa lateral com a cor da prioridade */}
-            <View
-              style={[
-                styles.faixa,
-                {
-                  backgroundColor:
-                    tarefa.prioridade_cor || "#A78BFA",
-                },
-              ]}
-            />
+          <>
+            <View style={styles.cartao}>
+              {/* Faixa lateral com a cor da prioridade */}
+              <View
+                style={[
+                  styles.faixa,
+                  {
+                    backgroundColor: tarefa.prioridade_cor || "#A78BFA",
+                  },
+                ]}
+              />
 
-            <View style={styles.conteudoCartao}>
-              <Text style={styles.rotulo}>Descrição</Text>
-              <Text style={styles.texto}>{tarefa.texto}</Text>
+              <View style={styles.conteudoCartao}>
+                <Text style={styles.rotulo}>Descrição</Text>
+                <Text style={styles.texto}>{tarefa.texto}</Text>
 
-              <Text style={styles.rotulo}>Prioridade</Text>
+                <Text style={styles.rotulo}>Prioridade</Text>
 
-              <View style={styles.linha}>
+                <View style={styles.linha}>
+                  <Text style={styles.texto}>
+                    {tarefa.prioridade || "Não definida"}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.indicador,
+                      {
+                        backgroundColor: tarefa.prioridade_cor || "#C4B5FD",
+                      },
+                    ]}
+                  />
+                </View>
+
+                <Text style={styles.rotulo}>Situação</Text>
                 <Text style={styles.texto}>
-                  {tarefa.prioridade || "Não definida"}
+                  {nomeColuna(tarefa.coluna)}
                 </Text>
 
-                <View
-                  style={[
-                    styles.indicador,
-                    {
-                      backgroundColor:
-                        tarefa.prioridade_cor || "#C4B5FD",
-                    },
-                  ]}
-                />
+                <Text style={styles.rotulo}>Projeto</Text>
+                <Text style={styles.texto}>
+                  {tarefa.projeto || "Sem projeto"}
+                </Text>
+
+                <Text style={styles.rotulo}>Responsável</Text>
+                <Text style={styles.texto}>
+                  {tarefa.usuario || "Não informado"}
+                </Text>
               </View>
-
-              <Text style={styles.rotulo}>Situação</Text>
-              <Text style={styles.texto}>
-                {nomeColuna(tarefa.coluna)}
-              </Text>
-
-              <Text style={styles.rotulo}>Projeto</Text>
-              <Text style={styles.texto}>
-                {tarefa.projeto || "Sem projeto"}
-              </Text>
-
-              <Text style={styles.rotulo}>Responsável</Text>
-              <Text style={styles.texto}>
-                {tarefa.usuario || "Não informado"}
-              </Text>
             </View>
-          </View>
+
+            {/* Botões para editar ou excluir a tarefa */}
+            <View style={styles.acoes}>
+              <Pressable
+                onPress={() => router.push(`/formulario?id=${id}`)}
+                accessibilityRole="button"
+                style={[styles.botaoAcao, styles.botaoEditar]}
+              >
+                <Text style={styles.textoEditar}>Editar</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={confirmarExclusao}
+                accessibilityRole="button"
+                style={[styles.botaoAcao, styles.botaoExcluir]}
+              >
+                <Text style={styles.textoExcluir}>Excluir</Text>
+              </Pressable>
+            </View>
+          </>
         )}
       </View>
     </SafeAreaView>
@@ -169,6 +224,35 @@ const styles = StyleSheet.create({
   },
   erro: {
     color: "#F87171",
+    fontSize: 15,
+  },
+  acoes: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 20,
+  },
+  botaoAcao: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  botaoEditar: {
+    backgroundColor: "#17151F",
+    borderWidth: 1,
+    borderColor: "#7C3AED",
+  },
+  textoEditar: {
+    color: "#C4B5FD",
+    fontWeight: "bold",
+    fontSize: 15,
+  },
+  botaoExcluir: {
+    backgroundColor: "#7F1D1D",
+  },
+  textoExcluir: {
+    color: "#FFFFFF",
+    fontWeight: "bold",
     fontSize: 15,
   },
 });

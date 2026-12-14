@@ -1,4 +1,3 @@
-
 import { Link, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -44,6 +43,8 @@ function Rotas() {
         />
 
         <Stack.Screen name="tarefa/[id]" />
+
+        <Stack.Screen name="formulario" options={{ title: "Tarefa" }} />
 
         <Stack.Screen name="perfil" options={{ title: "Perfil" }} />
 

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -9,14 +9,13 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Link, router } from "expo-router";
-
+import { Link, router, useFocusEffect } from "expo-router";
 import api, { mensagensDeErro } from "../api";
 import { useAuth } from "../contextos/AuthContext";
 import CartaoTarefa from "../componentes/CartaoTarefa";
 
 export default function Tarefas() {
-  const { usuario, logout } = useAuth();
+  const { usuario } = useAuth();
 
   // Guarda as tarefas recebidas da API.
   const [tarefas, setTarefas] = useState([]);
@@ -31,9 +30,7 @@ export default function Tarefas() {
   const [atualizando, setAtualizando] = useState(false);
 
   // Conta quantas tarefas ainda não foram concluídas.
-  const pendentes = tarefas.filter(
-    (tarefa) => !tarefa.concluida_em
-  ).length;
+  const pendentes = tarefas.filter((tarefa) => !tarefa.concluida_em).length;
 
   // Busca as tarefas na API.
   async function carregarTarefas() {
@@ -50,10 +47,12 @@ export default function Tarefas() {
     }
   }
 
-  // Busca as tarefas quando a tela é aberta.
-  useEffect(() => {
-    carregarTarefas();
-  }, []);
+  // Busca as tarefas ao abrir a tela e sempre que ela voltar a ter foco.
+  useFocusEffect(
+    useCallback(() => {
+      carregarTarefas();
+    }, []),
+  );
 
   // Atualiza a lista quando o usuário puxa a tela para baixo.
   function atualizar() {
@@ -65,17 +64,6 @@ export default function Tarefas() {
   function tentarDeNovo() {
     setCarregando(true);
     carregarTarefas();
-  }
-
-  // Transforma o nome da coluna em um texto mais amigável.
-  function nomeColuna(coluna) {
-    const nomes = {
-      afazer: "A fazer",
-      andamento: "Em andamento",
-      concluido: "Concluída",
-    };
-
-    return nomes[coluna] || coluna;
   }
 
   return (
@@ -90,9 +78,7 @@ export default function Tarefas() {
           </Link>
         </View>
 
-        <Text style={styles.boasVindas}>
-          Olá, {usuario?.nome}!
-        </Text>
+        <Text style={styles.boasVindas}>Olá, {usuario?.nome}!</Text>
 
         {carregando && (
           <ActivityIndicator size="large" color="#C4B5FD" />
@@ -141,6 +127,16 @@ export default function Tarefas() {
             }
           />
         )}
+
+        {/* Botão flutuante para cadastrar uma nova tarefa */}
+        <Pressable
+          style={styles.botaoFlutuante}
+          onPress={() => router.push("/formulario")}
+          accessibilityRole="button"
+          accessibilityLabel="Adicionar nova tarefa"
+        >
+          <Text style={styles.textoBotaoFlutuante}>+</Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -182,59 +178,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   lista: {
-    paddingBottom: 24,
+    paddingBottom: 90,
   },
   separador: {
     height: 1,
     backgroundColor: "#49336B",
     marginBottom: 12,
-  },
-  card: {
-    backgroundColor: "#17151F",
-    borderWidth: 1,
-    borderColor: "#49336B",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 14,
-  },
-  cardPressionado: {
-    backgroundColor: "#292039",
-  },
-  textoTarefa: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 12,
-  },
-  informacao: {
-    color: "#C4B5FD",
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  linha: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  prioridade: {
-    color: "#FFFFFF",
-    fontSize: 14,
-  },
-  indicadorPrioridade: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginLeft: 8,
-  },
-  status: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    marginBottom: 12,
-  },
-  abrir: {
-    color: "#C4B5FD",
-    fontSize: 13,
-    fontWeight: "bold",
   },
   vazio: {
     color: "#C4B5FD",
@@ -257,6 +206,24 @@ const styles = StyleSheet.create({
   textoBotao: {
     color: "#FFFFFF",
     fontSize: 15,
+    fontWeight: "bold",
+  },
+  botaoFlutuante: {
+    position: "absolute",
+    right: 24,
+    bottom: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#7C3AED",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 6,
+  },
+  textoBotaoFlutuante: {
+    color: "#FFFFFF",
+    fontSize: 32,
+    lineHeight: 36,
     fontWeight: "bold",
   },
 });
